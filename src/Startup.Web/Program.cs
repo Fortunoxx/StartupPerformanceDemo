@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Threading;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Resources;
@@ -10,15 +9,21 @@ using Startup.Common.Messaging;
 using Startup.Common.Services;
 using Startup.Common.Warmup;
 using Startup.Web.Consumers;
+using Serilog;
 
 var startupTimer = Stopwatch.StartNew();
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((ctx, lc) => lc
+    .WriteTo.Console()
+    .ReadFrom.Configuration(ctx.Configuration));
 
 builder.Services.AddDbContext<StartupDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("SqlServer")));
 
 builder.Services.AddScoped<IUserReadService, UserReadService>();
-builder.Services.AddSingleton<IWarmupService, NoopWarmupService>();
+builder.Services.AddScoped<IWarmupTask, EfCoreModelWarmupTask>();
+builder.Services.AddScoped<IWarmupService, StartupWarmupService>();
 
 builder.Services.AddMediator(configurator =>
 {
@@ -46,6 +51,12 @@ builder.Services.AddMassTransit(configurator =>
     });
 
     configurator.AddRequestClient<GetUsersViaBus>(new Uri($"queue:{QueueNames.UsersBus}"));
+});
+
+builder.Services.Configure<MassTransitHostOptions>(options =>
+{
+    options.WaitUntilStarted = true;
+    options.StartTimeout = TimeSpan.FromSeconds(60);
 });
 
 builder.Services.AddOpenTelemetry()
@@ -97,6 +108,16 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseSerilogRequestLogging(options =>
+{
+    options.EnrichDiagnosticContext = async (diagnosticContext, httpContext) =>
+    {
+        diagnosticContext.Set("QueryString", httpContext.Request.QueryString);
+        diagnosticContext.Set("Authorization", httpContext.Request.Headers.Authorization.FirstOrDefault() ?? string.Empty);
+        diagnosticContext.Set("CorrelationId", httpContext.Request.Headers["X-Correlation-Id"].FirstOrDefault() ?? string.Empty);
+    };
+});
+
 app.MapGet("/users", async (int? take, MassTransit.Mediator.IMediator mediator, CancellationToken cancellationToken) =>
 {
     var queryTake = take.GetValueOrDefault(100);
@@ -118,12 +139,15 @@ app.MapGet("/users/bus", async (int? take, IRequestClient<GetUsersViaBus> reques
 .WithName("GetUsersViaBus")
 .Produces(StatusCodes.Status200OK, contentType: "application/json");
 
-// var warmup = app.Services.GetRequiredService<IWarmupService>();
-// await warmup.WarmAsync(CancellationToken.None);
+await app.StartAsync();
 
-app.Lifetime.ApplicationStarted.Register(() =>
+using (var scope = app.Services.CreateScope())
 {
-    app.Logger.LogInformation("Startup.Web is ready. StartupDurationMs={DurationMs}", startupTimer.ElapsedMilliseconds);
-});
+    var warmup = scope.ServiceProvider.GetRequiredService<IWarmupService>();
+    var warmupReport = await warmup.WarmAsync(CancellationToken.None);
+    app.Logger.LogInformation("{Report}", warmupReport.ToMultilineReport("Startup.Web"));
+}
 
-app.Run();
+app.Logger.LogInformation("Startup.Web is ready. StartupDurationMs={DurationMs}", startupTimer.ElapsedMilliseconds);
+
+await app.WaitForShutdownAsync();

@@ -1,4 +1,14 @@
 services:
+  seq:
+    image: datalust/seq:latest
+    container_name: startup-seq
+    environment:
+      - ACCEPT_EULA=Y
+      - SEQ_FIRSTRUN_ADMINPASSWORD=P@ssw0rd1!
+    ports:
+      - 5342:5341
+      - 13110:80
+
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: startup-sql
