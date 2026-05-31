@@ -1,0 +1,86 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build-all",
+      "type": "shell",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "StartupPerformanceDemo.slnx"
+      ],
+      "group": "build",
+      "problemMatcher": [
+        "$msCompile"
+      ]
+    },
+    {
+      "label": "compose-up",
+      "type": "shell",
+      "command": "docker",
+      "args": [
+        "compose",
+        "up",
+        "-d",
+        "--build"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "compose-down",
+      "type": "shell",
+      "command": "docker",
+      "args": [
+        "compose",
+        "down",
+        "--volumes"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "restore-techstack-db",
+      "type": "shell",
+      "command": "pwsh",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-Command",
+        "docker cp ./src/Startup.Assets/TechStackDatabase.bak startup-sql:/tmp/TechStackDatabase.bak; docker cp ./src/Startup.Assets/restore-techstack.sql startup-sql:/tmp/restore-techstack.sql; docker exec startup-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Your_strong_Password123' -C -i /tmp/restore-techstack.sql"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "benchmark-coldstart",
+      "type": "shell",
+      "command": "pwsh",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-File",
+        "./scripts/measure-coldstart.ps1",
+        "-ResetEnvironment",
+        "-Take",
+        "100",
+        "-OutputPath",
+        "./artifacts/coldstart-report.md"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "benchmark-coldstart-noreset",
+      "type": "shell",
+      "command": "pwsh",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-File",
+        "./scripts/measure-coldstart.ps1",
+        "-Take",
+        "100",
+        "-OutputPath",
+        "./artifacts/coldstart-report-noreset.md"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

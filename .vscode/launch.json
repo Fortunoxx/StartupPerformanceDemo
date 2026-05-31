@@ -1,0 +1,44 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Startup.Web",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-all",
+      "program": "${workspaceFolder}/src/Startup.Web/bin/Debug/net10.0/Startup.Web.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/src/Startup.Web",
+      "stopAtEntry": false,
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Now listening on: (https?://\\S+)"
+      },
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    {
+      "name": "Startup.Background",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-all",
+      "program": "${workspaceFolder}/src/Startup.Background/bin/Debug/net10.0/Startup.Background.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/src/Startup.Background",
+      "stopAtEntry": false,
+      "env": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Startup API + Background",
+      "configurations": [
+        "Startup.Web",
+        "Startup.Background"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Startup.Background/Startup.Background.csproj" />
+    <Project Path="src/Startup.Common/Startup.Common.csproj" />
+    <Project Path="src/Startup.Web/Startup.Web.csproj" />
+  </Folder>
+</Solution>
